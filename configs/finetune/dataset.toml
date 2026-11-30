@@ -1,0 +1,40 @@
+# dataset.toml - which corpora go into the fine-tuning dataset and how to split them.
+# Used by finetuning/build_dataset.py. Paths to corpus configs are relative to the repo root.
+
+name   = "sll_v1"
+output = "/mnt/na1/eecs/srdesign/csar/data/finetune/sll_v1"
+
+# One entry per corpus. Each config already says where its transcripts and RTTMs are.
+# Run with --dry-run first: it lists which corpora have matching audio and how many hours.
+corpus_configs = [
+    "configs/corpora/Braunwald.toml",
+    "configs/corpora/VanDam-5minute.toml",
+    # "configs/corpora/Brent.toml",
+    # "configs/corpora/DavisKean.toml",
+    # "configs/corpora/EllisWeismer.toml",
+    # "configs/corpora/Gleason.toml",
+    # "configs/corpora/Hall.toml",
+    # "configs/corpora/HSLLD.toml",
+    # "configs/corpora/OCSC.toml",
+    # "configs/corpora/POLER.toml",
+    # "configs/corpora/Sawyer.toml",
+]
+
+[split]
+# Fractions from the 10-26 client meeting: 50% train, 10% validation, 40% test.
+# Recordings from the same session (e.g. 030528a ... 030528e) always stay in the same split.
+train = 0.5
+val   = 0.1
+test  = 0.4
+seed  = 42
+
+[filters]
+# Share of utterances in the .cha file that have a time bullet. Utterances without one are
+# missing from the RTTM, so the model would learn that real speech is silence.
+min_bullet_coverage = 0.8
+# segma drops recordings shorter than one 4-second training chunk.
+min_duration_s = 4.0
+# Cut each recording to the part that was transcribed (first to last timed utterance),
+# so untranscribed audio before and after is not treated as silence.
+crop_to_annotations = true
+crop_padding_s = 0.0
