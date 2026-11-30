@@ -45,30 +45,50 @@ Outputs stay on the server, never in the repo:
    cd ~/12-FA26-SP27-SLL-AI && git pull
    ```
 
-2. Step 1 needs scikit-learn and ffmpeg:
+2. Install the team environment's packages (scikit-learn, numpy, pyannote.metrics):
 
    ```bash
    source .venv/bin/activate
-   pip install scikit-learn numpy
-   which ffmpeg || pip install imageio-ffmpeg
+   pip install -r requirements.txt
    ```
 
-   If the server has no `ffmpeg`, add
-   `--ffmpeg "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"`
-   to the step 1 commands.
+   Step 1 also needs an `ffmpeg` command. If `which ffmpeg` prints nothing, install the
+   shared FFmpeg build described under item 3; VTC needs it anyway.
 
 3. Step 2 runs in the client's `vtc-finetune` environment, which pins the right `segma`
    version and holds the VTC 2.0 weights (about 1.1 GB):
 
    ```bash
    cd ~
-   git lfs install
-   git clone --recurse-submodules https://github.com/arxaqapi/vtc-finetune.git
+   GIT_LFS_SKIP_SMUDGE=1 git clone --recurse-submodules https://github.com/arxaqapi/vtc-finetune.git
    cd vtc-finetune && uv sync
-   ls -lh VTC-2.0/model/best.ckpt   # must be about 1.1G; if it is a few bytes, run: cd VTC-2.0 && git lfs pull
+   ```
+
+   The server has no `git-lfs`, so download the weights directly. Use the **pinned commit**
+   in the link: the Hugging Face repo was renamed to `coml/VTC-2` and its `main` branch now
+   holds VTC 2.2, whose checkpoint does not load in VTC 2.0.2 (`No module named 'tomlkit'`).
+
+   ```bash
+   curl -L -o ~/vtc-finetune/VTC-2.0/model/best.ckpt \
+       https://huggingface.co/coml/VTC-2/resolve/86757a9fdafcfca4d32db73a8ef3772accb55424/model/best.ckpt
+   sha256sum ~/vtc-finetune/VTC-2.0/model/best.ckpt
+   # must print 8438b9a822a3d80fe8bd24385df4c1133ab74dd69cc1f7ad14d89e753a177af7
    ```
 
    If `uv` is missing, install it for your user with `curl -LsSf https://astral.sh/uv/install.sh | sh`.
+
+   VTC and segma read audio through `torchcodec`, which needs FFmpeg 4–8 **shared libraries**.
+   If the server has no FFmpeg, install a prebuilt one in your home folder (no admin rights needed):
+
+   ```bash
+   cd ~ && curl -L -o ffmpeg8.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-shared-8.1.tar.xz
+   mkdir -p ~/ffmpeg8 && tar -xf ~/ffmpeg8.tar.xz -C ~/ffmpeg8 --strip-components=1 && rm ~/ffmpeg8.tar.xz
+   echo 'export LD_LIBRARY_PATH="$HOME/ffmpeg8/lib:$LD_LIBRARY_PATH"' >> ~/.bashrc
+   echo 'export PATH="$HOME/ffmpeg8/bin:$PATH"' >> ~/.bashrc
+   source ~/.bashrc
+   ```
+
+   This also gives step 1 an `ffmpeg` command, so `--ffmpeg` is not needed.
 
 4. Step 3 runs inference with VTC **v2.0.2**, the last version that loads VTC 2.0 checkpoints
    (current VTC is 2.2). Skip its copy of the weights and reuse the ones from vtc-finetune:
