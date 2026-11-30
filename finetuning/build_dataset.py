@@ -64,6 +64,7 @@ class Item:
     cha: Path
     coverage: float
     segments: list[Segment]
+    labeled_share: float = 1.0  # share of timed speech that has one of the four labels
     crop_start: float = 0.0
     crop_end: float | None = None
     duration: float = 0.0  # seconds of audio written (or expected, in a dry run)
@@ -80,15 +81,34 @@ def load_rttm(path: Path) -> list[Segment]:
     return segments
 
 
-def bullet_coverage(cha_path: Path) -> float:
-    """Share of main-tier utterances (*CHI:, *MOT:, ...) that carry a time bullet."""
+def read_cha_timing(cha_path: Path) -> tuple[float, list[tuple[float, float]]]:
+    """Return (share of utterances with a time bullet, timed intervals of every speaker)."""
     text = cha_path.read_text(encoding="utf-8", errors="replace")
     # Same continuation-line handling as map_cha_to_rttm.py
     text = text.replace("\r\n", "\n").replace("\n\t", " ")
     utterances = [line for line in text.split("\n") if line.startswith("*")]
-    if not utterances:
-        return 0.0
-    return sum(1 for line in utterances if BULLET.search(line)) / len(utterances)
+    intervals = []
+    for line in utterances:
+        bullet = BULLET.search(line)
+        if bullet and int(bullet[2]) > int(bullet[1]):
+            intervals.append((int(bullet[1]) / 1000, int(bullet[2]) / 1000))
+    coverage = len(intervals) / len(utterances) if utterances else 0.0
+    return coverage, intervals
+
+
+def union_duration(intervals) -> float:
+    """Total time covered by a list of (start, end) intervals, counting overlaps once."""
+    total, current_start, current_end = 0.0, None, None
+    for start, end in sorted(intervals):
+        if current_end is None or start > current_end:
+            if current_end is not None:
+                total += current_end - current_start
+            current_start, current_end = start, end
+        else:
+            current_end = max(current_end, end)
+    if current_end is not None:
+        total += current_end - current_start
+    return total
 
 
 def index_audio(recordings: Path):
@@ -163,9 +183,17 @@ def collect_corpus(corpus_cfg_path: Path, filters: dict, skipped: list) -> list[
         if not cha.exists():
             skip("matching .cha transcript not found")
             continue
-        coverage = bullet_coverage(cha)
+        coverage, cha_intervals = read_cha_timing(cha)
         if coverage < filters["min_bullet_coverage"]:
             skip(f"only {coverage:.0%} of utterances have time bullets")
+            continue
+        # Speakers mapped to SIL (or missing from the speaker map) are real speech that the
+        # RTTM leaves out; too much of that would teach the model that speech is silence.
+        timed = union_duration(cha_intervals)
+        labeled = union_duration([(s.start, s.end) for s in segments])
+        labeled_share = labeled / timed if timed > 0 else 0.0
+        if labeled_share < filters.get("min_labeled_share", 0.0):
+            skip(f"only {labeled_share:.0%} of timed speech has a KCHI/OCH/MAL/FEM label")
             continue
         audio, reason = find_audio(rel, by_rel, by_stem, name_counts[Path(rel).name] == 1)
         if audio is None:
@@ -177,7 +205,7 @@ def collect_corpus(corpus_cfg_path: Path, filters: dict, skipped: list) -> list[
         used_audio[audio] = rel
 
         item = Item(corpus, rel, make_uri(corpus, rel), session_group(corpus, rel),
-                    audio, rttm, cha, coverage, segments)
+                    audio, rttm, cha, coverage, segments, labeled_share=labeled_share)
         if filters["crop_to_annotations"]:
             pad = filters["crop_padding_s"]
             item.crop_start = max(0.0, min(s.start for s in segments) - pad)
@@ -278,11 +306,12 @@ def write_reports(output: Path, items: list[Item], skipped: list, dry_run: bool)
     output.mkdir(parents=True, exist_ok=True)
     with (output / "manifest.csv").open("w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["uri", "corpus", "split", "session", "audio_s", "bullet_coverage",
+        writer.writerow(["uri", "corpus", "split", "session", "audio_s", "bullet_coverage", "labeled_share",
                          *[f"{c}_s" for c in CLASSES], "crop_start_s", "source_audio", "source_rttm"])
         for it in sorted(items, key=lambda i: (i.split, i.uri)):
             writer.writerow([it.uri, it.corpus, it.split, it.group, f"{it.duration:.2f}",
-                             f"{it.coverage:.3f}", *[f"{it.speech.get(c, 0):.2f}" for c in CLASSES],
+                             f"{it.coverage:.3f}", f"{it.labeled_share:.3f}",
+                             *[f"{it.speech.get(c, 0):.2f}" for c in CLASSES],
                              f"{it.crop_start:.3f}", it.audio, it.rttm])
     with (output / "skipped.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["corpus", "file", "reason"])

@@ -7,8 +7,12 @@ prepared data, and compare both models on the same held-out test set.
 |---|---|---|
 | 1. Build the dataset (pair audio + RTTM, 16 kHz mono, 50/10/40 split) | `finetuning/build_dataset.py` | ready |
 | 2. Fine-tune VTC 2.0 | `finetuning/finetune_vtc.py` | ready |
-| 3. Run baseline and fine-tuned models on the test set | VTC `v2.0.2` `scripts/infer.py` | next |
-| 4. Score both with the client's metrics | `inference_and_metrics.py` from JoeDumoulin/VTC_metrics_vizualization | next |
+| 3. Run baseline and fine-tuned models on the test set | `finetuning/run_inference.py` | ready |
+| 4. Score and compare them | `finetuning/evaluate_models.py` | ready |
+
+Steps 1–4 were tested end to end on a small fake corpus with the server's folder layout
+(not on real data or a GPU yet). Step 1's output loads in segma's real dataset loader, and
+step 4's JSON files load in the client's `vizualize VTC Metrics.ipynb`.
 
 ## Files
 
@@ -18,15 +22,19 @@ prepared data, and compare both models on the same held-out test set.
 └── finetuning/
     ├── README.md                   this file
     ├── build_dataset.py            step 1
-    └── finetune_vtc.py             step 2
+    ├── finetune_vtc.py             step 2
+    ├── run_inference.py            step 3
+    └── evaluate_models.py          step 4
 ```
 
 Outputs stay on the server, never in the repo:
 
 ```
 /mnt/na1/eecs/srdesign/csar/data/
-├── finetune/sll_v1/   step 1 output (wav/, rttm/, train.txt, val.txt, test.txt, summary.txt)
-└── runs/sll_v1_run1/  step 2 output (checkpoints/, logs/, config.yml)
+├── finetune/sll_v1/              step 1 output (wav/, rttm/, train.txt, val.txt, test.txt, summary.txt)
+├── runs/sll_v1_run1/             step 2 output (checkpoints/, logs/, config.yml)
+├── predictions/sll_v1/<model>/   step 3 output (rttm/, run_info.json)
+└── metrics/sll_v1/               step 4 output (comparison.csv, <model>.csv, <model>/<corpus>/*.json)
 ```
 
 ## One-time setup on the server
@@ -62,6 +70,21 @@ Outputs stay on the server, never in the repo:
 
    If `uv` is missing, install it for your user with `curl -LsSf https://astral.sh/uv/install.sh | sh`.
 
+4. Step 3 runs inference with VTC **v2.0.2**, the last version that loads VTC 2.0 checkpoints
+   (current VTC is 2.2). Skip its copy of the weights and reuse the ones from vtc-finetune:
+
+   ```bash
+   cd ~
+   GIT_LFS_SKIP_SMUDGE=1 git clone --branch v2.0.2 --recurse-submodules https://github.com/LAAC-LSCP/VTC.git vtc-2.0.2
+   cd vtc-2.0.2 && uv sync
+   ```
+
+5. Step 4 needs pyannote.metrics in the team environment:
+
+   ```bash
+   cd ~/12-FA26-SP27-SLL-AI && source .venv/bin/activate && pip install pyannote.metrics
+   ```
+
 ## Step 1: build the dataset
 
 Run from the repo root. Start with a dry run: it writes only the reports and tells you how
@@ -77,6 +100,9 @@ Look at `skipped.csv` next to it. Common reasons:
 - **no matching recording**: the transcript has no audio in `raw/<Corpus>/recordings/`.
 - **only N% of utterances have time bullets**: the transcript is not fully time-aligned. Its untimed
   speech would be taught to the model as silence, so it is left out (threshold in `dataset.toml`).
+- **only N% of timed speech has a KCHI/OCH/MAL/FEM label**: too much speech comes from speakers
+  mapped to SIL or missing from the speaker map (unknown adults, visitors, TV). Same problem:
+  that speech would be taught as silence. Fix the speaker map, or lower `min_labeled_share`.
 - **another transcript has the same name**: e.g. Braunwald `020129.cha` and `0diary/020129.cha`.
   Only an exact folder match is used, so one recording is never paired with the wrong transcript.
 
@@ -126,10 +152,69 @@ tail -f logs/finetune_sll_v1_run1.txt
 - Results: `checkpoints/` keeps the 3 best and the last checkpoint (about 1 GB each),
   `logs/` has `metrics.csv` with the loss per epoch, and `config.yml` is the exact config used.
 
-## Next: steps 3 and 4
+## Step 3: run the baseline and the fine-tuned model on the test set
 
-3. Run inference on the test set with both models, using VTC tag `v2.0.2` (the current VTC is 2.2,
-   which cannot load 2.0 checkpoints):
-   `scripts/infer.py --wavs <dataset>/wav --uris <dataset>/test.txt --checkpoint <ckpt> --config <config.yml> --output <predictions>`
-4. Score both prediction folders against `<dataset>/rttm` with the client's
-   `inference_and_metrics.py` (pyannote.metrics), limited to the uris in `test.txt`.
+The baseline can run before any fine-tuning is done, so it is the first real result to get.
+Run each model into its own folder (it refuses to overwrite one):
+
+```bash
+cd ~/12-FA26-SP27-SLL-AI
+DATA=/mnt/na1/eecs/srdesign/csar/data
+
+# Baseline: the original VTC 2.0 weights
+python finetuning/run_inference.py --vtc-root ~/vtc-2.0.2 \
+    --dataset    $DATA/finetune/sll_v1 \
+    --checkpoint ~/vtc-finetune/VTC-2.0/model/best.ckpt \
+    --config     ~/vtc-finetune/VTC-2.0/model/config.yml \
+    --output     $DATA/predictions/sll_v1/vtc20_baseline
+
+# Fine-tuned: the best checkpoint and config.yml from the run folder
+python finetuning/run_inference.py --vtc-root ~/vtc-2.0.2 \
+    --dataset    $DATA/finetune/sll_v1 \
+    --checkpoint $DATA/runs/sll_v1_run1/checkpoints/<best>.ckpt \
+    --config     $DATA/runs/sll_v1_run1/config.yml \
+    --output     $DATA/predictions/sll_v1/run1
+```
+
+- `--split test` is the default; never tune anything on the test split.
+- No thresholds are used by default. To try VTC's tuned thresholds, add
+  `--thresholds ~/vtc-2.0.2/thresholds/f1.yml` to **both** runs so the comparison stays fair.
+- Each output folder gets a `run_info.json` with the exact checkpoint and command used.
+- The fine-tuned checkpoint is trained with vtc-finetune's segma (`3a1e789`) and loaded by
+  VTC 2.0.2's segma (`ea8a54b`). The model layers are the same in both and the checkpoint
+  only stores the config, so it should load. If it does not, tell the team before working around it.
+
+## Step 4: compare the models
+
+```bash
+python finetuning/evaluate_models.py \
+    --dataset $DATA/finetune/sll_v1 \
+    --model baseline=$DATA/predictions/sll_v1/vtc20_baseline \
+    --model run1=$DATA/predictions/sll_v1/run1 \
+    --output $DATA/metrics/sll_v1
+```
+
+It prints one table, pooled over all test audio, with DER (and its missed / false alarm /
+confusion parts), identification error rate, and F1 for each class plus their average.
+Lower DER is better; higher F1 is better. Rows are repeated per corpus, and per hearing group
+if you add `--hearing-csv` with a SpeechLab-style speaker map (`child_ids`, `hearing_statuses`
+columns), like `data/cha_to_vtc2_speaker_map_adjusted.csv` in the CS26-05 SpeechLab repo.
+
+Files written:
+
+- `comparison.csv`: the printed table, for the report and slides.
+- `<model>.csv`: one row per recording, same columns as SpeechLab's `results_vtc20.csv`.
+- `<model>/<corpus>/<uri>.json`: the client's nine pyannote metrics in his format. To plot them,
+  open `notebooks/vizualize VTC Metrics.ipynb` from JoeDumoulin/VTC_metrics_vizualization and set
+  `METRICS_PATH = "<output>/<model>"`. That notebook uses an undefined `objs` from cell 6 on;
+  add `objs = metric_objs` after cell 5 when running it from scratch.
+
+A recording with no prediction file counts as all speech missed, and is reported as a warning.
+
+## Where this came from
+
+- `vtc-finetune` (arxaqapi): data layout and training loop for step 2.
+- CS26-05 SpeechLab: running VTC 2.0 with `--checkpoint`/`--config` (step 3), and per-class
+  F1 / AvgF1 and HI vs NH grouping (step 4). Their VTC 2.0 results on VanDam-5minute are in
+  `results_vtc20.csv` in that repo, for a sanity check of our baseline.
+- JoeDumoulin/VTC_metrics_vizualization: the metric set and JSON format in step 4.

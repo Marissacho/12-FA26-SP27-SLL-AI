@@ -32,6 +32,10 @@ seed  = 42
 # Share of utterances in the .cha file that have a time bullet. Utterances without one are
 # missing from the RTTM, so the model would learn that real speech is silence.
 min_bullet_coverage = 0.8
+# Share of timed speech that ends up with a KCHI/OCH/MAL/FEM label. Speakers mapped to SIL or
+# missing from the speaker map (unknown adults, visitors, TV) are speech the RTTM leaves out;
+# if there is a lot of it, the model would learn that real speech is silence.
+min_labeled_share = 0.8
 # segma drops recordings shorter than one 4-second training chunk.
 min_duration_s = 4.0
 # Cut each recording to the part that was transcribed (first to last timed utterance),
