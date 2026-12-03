@@ -204,6 +204,29 @@ python finetuning/run_inference.py --vtc-root ~/vtc-2.0.2 \
   VTC 2.0.2's segma (`ea8a54b`). The model layers are the same in both and the checkpoint
   only stores the config, so it should load. If it does not, tell the team before working around it.
 
+### Baseline on every recording (`--split all`)
+
+To report how the original VTC 2.0 does on all of our data (train + val + test), for example
+for the prototype report, run the baseline with `--split all` and score it the same way.
+Only do this for the baseline: the fine-tuned model has already trained on the train and val
+recordings, so its scores on them would not mean anything.
+
+```bash
+CSAR=/mnt/na1/eecs/srdesign/csar
+python finetuning/run_inference.py --vtc-root ~/vtc-2.0.2 --split all \
+    --dataset    $CSAR/finetune/sll_v1 \
+    --checkpoint ~/vtc-finetune/VTC-2.0/model/best.ckpt \
+    --config     ~/vtc-finetune/VTC-2.0/model/config.yml \
+    --output     $CSAR/predictions/sll_v1/vtc20_baseline_all
+
+python finetuning/evaluate_models.py --split all \
+    --dataset $CSAR/finetune/sll_v1 \
+    --model baseline=$CSAR/predictions/sll_v1/vtc20_baseline_all \
+    --output $CSAR/metrics/sll_v1_baseline_all
+```
+
+The combined recording list is saved as `all.txt` in the predictions folder.
+
 ## Step 4: compare the models
 
 ```bash
@@ -230,6 +253,25 @@ Files written:
   add `objs = metric_objs` after cell 5 when running it from scratch.
 
 A recording with no prediction file counts as all speech missed, and is reported as a warning.
+
+## Step 5: charts for every metric
+
+```bash
+pip install matplotlib        # once, in the same .venv as evaluate_models.py
+python finetuning/plot_metrics.py --metrics $CSAR/metrics/sll_v1_baseline_all
+```
+
+`--metrics` is the `--output` folder from step 4. PNGs go to `<metrics>/plots/`:
+
+- `01_error_breakdown.png`: DER split into missed speech, false alarm and confusion, per corpus.
+- `02_f1_per_class.png`: F1 for KCHI, OCH, MAL, FEM and their average, per corpus.
+- `03_precision_recall.png`: precision and recall per class, all recordings pooled.
+- `04_client_metrics.png`: the client's nine metrics, mean over recordings, per corpus.
+- `05_all_metrics_per_recording.png`: every metric as a box plot over recordings, one panel each.
+- `per_recording/<metric>.png`: the same box plots as separate large charts.
+
+It works with one model (the baseline on every recording) or up to three side by side (for
+example baseline vs fine-tuned on the test split, from `$CSAR/metrics/sll_v1`).
 
 ## Where this came from
 
