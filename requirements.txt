@@ -3,3 +3,5 @@ beautifulsoup4>=4.12
 numpy>=1.26
 scikit-learn>=1.4
 pyannote.metrics>=3.2
+pandas
+matplotlib
