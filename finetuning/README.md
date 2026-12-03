@@ -254,6 +254,25 @@ Files written:
 
 A recording with no prediction file counts as all speech missed, and is reported as a warning.
 
+## Step 5: charts for every metric
+
+```bash
+pip install matplotlib        # once, in the same .venv as evaluate_models.py
+python finetuning/plot_metrics.py --metrics $CSAR/metrics/sll_v1_baseline_all
+```
+
+`--metrics` is the `--output` folder from step 4. PNGs go to `<metrics>/plots/`:
+
+- `01_error_breakdown.png`: DER split into missed speech, false alarm and confusion, per corpus.
+- `02_f1_per_class.png`: F1 for KCHI, OCH, MAL, FEM and their average, per corpus.
+- `03_precision_recall.png`: precision and recall per class, all recordings pooled.
+- `04_client_metrics.png`: the client's nine metrics, mean over recordings, per corpus.
+- `05_all_metrics_per_recording.png`: every metric as a box plot over recordings, one panel each.
+- `per_recording/<metric>.png`: the same box plots as separate large charts.
+
+It works with one model (the baseline on every recording) or up to three side by side (for
+example baseline vs fine-tuned on the test split, from `$CSAR/metrics/sll_v1`).
+
 ## Where this came from
 
 - `vtc-finetune` (arxaqapi): data layout and training loop for step 2.
