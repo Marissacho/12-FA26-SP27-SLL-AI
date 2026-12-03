@@ -204,6 +204,29 @@ python finetuning/run_inference.py --vtc-root ~/vtc-2.0.2 \
   VTC 2.0.2's segma (`ea8a54b`). The model layers are the same in both and the checkpoint
   only stores the config, so it should load. If it does not, tell the team before working around it.
 
+### Baseline on every recording (`--split all`)
+
+To report how the original VTC 2.0 does on all of our data (train + val + test), for example
+for the prototype report, run the baseline with `--split all` and score it the same way.
+Only do this for the baseline: the fine-tuned model has already trained on the train and val
+recordings, so its scores on them would not mean anything.
+
+```bash
+CSAR=/mnt/na1/eecs/srdesign/csar
+python finetuning/run_inference.py --vtc-root ~/vtc-2.0.2 --split all \
+    --dataset    $CSAR/finetune/sll_v1 \
+    --checkpoint ~/vtc-finetune/VTC-2.0/model/best.ckpt \
+    --config     ~/vtc-finetune/VTC-2.0/model/config.yml \
+    --output     $CSAR/predictions/sll_v1/vtc20_baseline_all
+
+python finetuning/evaluate_models.py --split all \
+    --dataset $CSAR/finetune/sll_v1 \
+    --model baseline=$CSAR/predictions/sll_v1/vtc20_baseline_all \
+    --output $CSAR/metrics/sll_v1_baseline_all
+```
+
+The combined recording list is saved as `all.txt` in the predictions folder.
+
 ## Step 4: compare the models
 
 ```bash
