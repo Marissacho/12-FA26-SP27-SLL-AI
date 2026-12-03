@@ -158,6 +158,7 @@ uv sync
 - Python program runs
 - Excel sheet is exported
 - audio recordings are organized with the participants identified
+- Test Metrics can be gathered and ploted
 
 ## Known Problems
 
