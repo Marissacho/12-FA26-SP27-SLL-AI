@@ -19,6 +19,10 @@ fine-tuned checkpoint, then compare them with finetuning/evaluate_models.py.
         --config /mnt/na1/eecs/srdesign/csar/data/runs/sll_v1_run1/config.yml \
         --output /mnt/na1/eecs/srdesign/csar/data/predictions/sll_v1/run1
 
+Use --split all to run on every recording in the dataset (train + val + test), e.g. to
+report how the original VTC 2.0 does on all of our data. Only use that for the baseline:
+a fine-tuned model has already seen the train and val recordings.
+
 Predictions are written to <output>/rttm/<uri>.rttm. Only the Python standard library is
 needed here; the model itself runs in the VTC v2.0.2 uv environment.
 """
@@ -38,7 +42,8 @@ def main() -> None:
     parser.add_argument("--vtc-root", type=Path, required=True,
                         help="checkout of github.com/LAAC-LSCP/VTC at tag v2.0.2, after `uv sync`")
     parser.add_argument("--dataset", type=Path, required=True, help="folder from build_dataset.py")
-    parser.add_argument("--split", default="test", choices=["train", "val", "test"])
+    parser.add_argument("--split", default="test", choices=["train", "val", "test", "all"],
+                        help="which recordings to run on; 'all' = train + val + test")
     parser.add_argument("--checkpoint", type=Path, required=True, help=".ckpt file to evaluate")
     parser.add_argument("--config", type=Path, required=True, help="config the checkpoint was trained with")
     parser.add_argument("--output", type=Path, required=True, help="new folder for this model's predictions")
@@ -50,9 +55,10 @@ def main() -> None:
     args = parser.parse_args()
 
     os.umask(0o007)  # predictions are derived from protected audio: owner + group only
-    uris_file = args.dataset / f"{args.split}.txt"
+    split_names = ["train", "val", "test"] if args.split == "all" else [args.split]
+    split_files = [args.dataset / f"{name}.txt" for name in split_names]
     infer_script = args.vtc_root / "scripts" / "infer.py"
-    for path in (infer_script, args.dataset / "wav", uris_file, args.checkpoint, args.config):
+    for path in (infer_script, args.dataset / "wav", *split_files, args.checkpoint, args.config):
         if not path.exists():
             sys.exit(f"Not found: {path}")
     if args.checkpoint.stat().st_size < 1_000_000:
@@ -62,13 +68,21 @@ def main() -> None:
     if shutil.which("uv") is None:
         sys.exit("uv not found. Install it with: curl -LsSf https://astral.sh/uv/install.sh | sh")
 
-    uris = [u.strip() for u in uris_file.read_text().splitlines() if u.strip()]
+    uris = list(dict.fromkeys(u.strip() for f in split_files for u in f.read_text().splitlines() if u.strip()))
+    if not uris:
+        sys.exit(f"No recordings listed for split '{args.split}'.")
     missing = [u for u in uris if not (args.dataset / "wav" / f"{u}.wav").exists()]
     if missing:
-        sys.exit(f"{len(missing)} recordings in {uris_file.name} have no wav file, e.g. {missing[:3]}")
+        sys.exit(f"{len(missing)} recordings in split '{args.split}' have no wav file, e.g. {missing[:3]}")
     if (args.output / "rttm").exists() and any((args.output / "rttm").iterdir()):
         sys.exit(f"{args.output}/rttm already has predictions. Use a new --output folder.")
     args.output.mkdir(parents=True, exist_ok=True)
+    if args.split == "all":
+        # infer.py takes one list file, so write the combined list next to the predictions.
+        uris_file = args.output / "all.txt"
+        uris_file.write_text("\n".join(uris) + "\n")
+    else:
+        uris_file = split_files[0]
 
     cmd = ["uv", "run", "scripts/infer.py",
            "--wavs", str(args.dataset.resolve() / "wav"),

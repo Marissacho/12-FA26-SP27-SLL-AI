@@ -151,7 +151,8 @@ def fmt(value) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score VTC predictions against our reference RTTMs.")
     parser.add_argument("--dataset", type=Path, required=True, help="folder from build_dataset.py")
-    parser.add_argument("--split", default="test", choices=["train", "val", "test"])
+    parser.add_argument("--split", default="test", choices=["train", "val", "test", "all"],
+                        help="which recordings to score; 'all' = train + val + test (baseline only)")
     parser.add_argument("--model", action="append", required=True, metavar="NAME=FOLDER",
                         help="name and run_inference.py output folder; repeat for each model")
     parser.add_argument("--output", type=Path, required=True, help="folder for metric files")
@@ -159,9 +160,11 @@ def main() -> None:
                         help="optional SpeechLab-style CSV with child_ids/hearing_statuses for HI vs NH")
     args = parser.parse_args()
 
-    uris = [u.strip() for u in (args.dataset / f"{args.split}.txt").read_text().splitlines() if u.strip()]
+    split_names = ["train", "val", "test"] if args.split == "all" else [args.split]
+    uris = list(dict.fromkeys(u.strip() for name in split_names
+                              for u in (args.dataset / f"{name}.txt").read_text().splitlines() if u.strip()))
     if not uris:
-        sys.exit(f"{args.split}.txt is empty.")
+        sys.exit(f"No recordings listed for split '{args.split}'.")
     corpus_of = {}
     with (args.dataset / "manifest.csv").open(newline="") as f:
         for row in csv.DictReader(f):
