@@ -1,4 +1,4 @@
-# Sprint 3 Report (October 12th to November 11th)
+# Sprint 3 Report (November 12th to December 5th)
 
 ## What's New (User Facing)
  * Obtained server space for storing corpus data and fine-tuning models and set up remote access for every team member.
