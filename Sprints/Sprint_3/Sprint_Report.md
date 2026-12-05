@@ -1,32 +1,25 @@
 # Sprint 3 Report (November 12th to December 5th)
 
 ## What's New (User Facing)
- * Obtained server space for storing corpus data and fine-tuning models and set up remote access for every team member.
- * Created a TalkBank audio downloader that downloads an entire corpus with one command, skips files that are already downloaded, retries failed downloads, and checks corpus size before downloading.
- * Created a TalkBank transcript downloader to download and extract .cha files from a corpus.
- * Updated the client's .cha to .rttm conversion scripts to work with different corpora using TOML configuration files, and added configurations for 12 corpora.
- * Added speaker label checks to catch blank or misspelled labels before they end up in the .rttm files.
- * Fixed several conversion issues, including duplicate file names in different folders, overlapping segments, multi-line speech, files without timed speech, and unmapped speakers.
- * Created a script to calculate the total hours of audio available for each corpus.
- * Worked on the system architecture, including a component diagram and documentation for each subsystem.
+ * Established a baseline for evaluating speaker identification accuracy
+ * Improved dataset quality by identifying and documenting unusable audio recordings
+ * Prepared the dataset for training and evaluating speaker segmentation performance
+ * Explored the possibility of supporting audio recordings in multiple languages
+ * Began preparing a live demonstration to showcase project progress and current capabilities
 
 ## Work Summary (Developer Facing)
-Sprint 2 moved the team from planning into implementation. After obtaining server space through VCEA, we each set up remote SSH access and cloned the repository on the server. Half of our team worked on building the data pipeline. We started by downloading audio and transcripts from TalkBank, then worked together to prepare the scripts that generate the final .rttm files for fine-tuning in the upcoming sprint. The main challenge was that these scripts were originally hard-coded for the VanDam-5minute corpus. We updated them to use separate configuration files for each corpus, which revealed several issues with other corpora, such as repeated file names and transcript entries spanning multiple lines. We fixed these issues as we found them. Privacy is important as all data stays on restricted server storage, new files are only accessible to the project group, and audio and transcript files are excluded from GitHub.
+During this sprint, our team focused on finalizing data preparation, establishing a baseline model, and preparing for fine-tuning. We continued organizing the RTTM files and updating our spreadsheet to document inaccessible and corrupted audio recordings. We established an 80/20 training and testing split and discussed using scikit-learn to separate the data. We also discussed potentially expanding our dataset to include international languages once we have finished working with the English corpora. Our main priorities moving forward are to generate baseline results, fine-tune the model using our prepared dataset, and prepare for our live demonstration and final semester report.
 
 ## Unfinished Work
 The following issues were not completed during Sprint 2 and have been moved into the appropriate stages of the Kanban board for continued work in Sprint 3:
 
-* PyTorch is in [Ready] and assigned to Marissa and Quan. The team prioritized setting up the server and building the data pipeline, which the PyTorch practice experiment depends on.
+* PyTorch is in [Ready] and assigned to Marissa and Quan. 
 
 ## Completed Issues/User Stories
 
 Here are links to the issues that we completed in this sprint:
 
-* [Get Server Space](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/8)
-* [Environment Setup](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/10)
-* [Data Ingestion](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/1)
-* [Data Conversion](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/5)
-* [Data Cleansing](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/3)
+
 
 ## Incomplete Issues/User Stories
 
