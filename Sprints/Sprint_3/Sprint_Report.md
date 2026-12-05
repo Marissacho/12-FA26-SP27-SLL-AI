@@ -19,37 +19,44 @@ The following issues were not completed during Sprint 2 and have been moved into
 
 Here are links to the issues that we completed in this sprint:
 
+Research on BabyHubert Model (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/11)
+Split Data (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/12)
+Batch Inference Script (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/14)
+Metrics (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/15)
+Baseline Results write up (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/16)
+Complete pretraining usage (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/17)
+Complete fine tuning usage (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/18)
 
 
 ## Incomplete Issues/User Stories
 
 Here are links to issues we worked on but did not complete in this sprint:
 
-* [PyTorch](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/issues/6) We prioritized setting up the server and building the data pipeline, which the PyTorch practice experiment depends on, so it was moved to Sprint 3.
+* 
 
 ## Code Files for Review
 Please review the following code files, which were actively developed during this sprint, for quality:
 
-* [talkbank_audio_scrapper.py](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/main/data_preparation/talkbank_audio_scrapper.py)
-* [talkbank_transcript_scrapper.py](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/main/data_preparation/talkbank_transcript_scrapper.py)
-* [map_cha_to_rttm.py](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/main/data_preparation/cha_to_rttm/map_cha_to_rttm.py)
-* [cha_vtc_map_by_file.py](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/main/data_preparation/cha_to_rttm/cha_vtc_map_by_file.py)
-* [calculate_audio_hours.py](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/main/data_preparation/calculate_audio_hours.py)
+* [finetuning/build_dataset.py](https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/6f0ef102b7e8e47365bec5f45e7c31daf739a3b3/finetuning/build_dataset.py)
+* [finetuning/evaluate_models.py] (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/6f0ef102b7e8e47365bec5f45e7c31daf739a3b3/finetuning/evaluate_models.py) 
+* [finetuning/finetune_vtc.py] (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/6f0ef102b7e8e47365bec5f45e7c31daf739a3b3/finetuning/finetune_vtc.py)
+* [finetuning/plot_metrics.py] (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/6f0ef102b7e8e47365bec5f45e7c31daf739a3b3/finetuning/plot_metrics.py)
+* [finetuning/run_inference.py] (https://github.com/Marissacho/12-FA26-SP27-SLL-AI/blob/6f0ef102b7e8e47365bec5f45e7c31daf739a3b3/finetuning/run_inference.py)
 
 ## Retrospective Summary
 Here's what went well:
-* We obtained server space and every member can work in the same environment.
-* The data pipeline now runs from TalkBank download to reference .rttm files.
-* Configuration files let us add corpora without changing code.
-* We have 3000 hours of data in our server
+* Established an 80/20 training and testing data split
+* Continued organizing audio recordings and RTTM annotation files
+* Updated documentation of inaccessible and corrupted audio recordings
+* Identified a baseline model to evaluate speaker segmentation performance.
+* Made progress toward preparing the dataset for model training and fine-tuning
 
 Here's what we'd like to improve:
-* Assign milestones, story points, and assignees to every issue.
-* Start PyTorch earlier so it does not block fine-tuning.
-* Adjust dataset so that data that could cause problems is removed/watched carefully
+* Improve time management and task distribution among team members
+* Establish a more consistent approach to tracking model performance and results
+* Ensure unusable audio recordings are removed before model training
 
 Here are changes we plan to implement in the next sprint:
-* Identify and implement appropriate evaluation metrics to measure model performance
-* Begin training and testing the selected model using the available data
-* Use the evaluation results to identify areas for improvement and refine the model that we choose to move forward with
-
+* Use evaluation results to identify areas for improvement in speaker segmentation accuracy
+* Explore expanding the dataset to include international languages once the English corpora are complete
+* Continue documenting model performance and progress throughout development
